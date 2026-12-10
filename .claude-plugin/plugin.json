@@ -1,0 +1,9 @@
+{
+  "name": "go-style-kit",
+  "version": "0.1.0",
+  "description": "Go 代码规范:Google Go 风格指南的 golangci-lint 配置(全开、只关和指南冲突的)和工具查不出来的那一半,加上六边形架构(端口与适配器)的 skill 和架构测试。",
+  "author": {
+    "name": "GGGLHHH"
+  },
+  "license": "MIT"
+}

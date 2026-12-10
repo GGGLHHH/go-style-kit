@@ -1,0 +1,20 @@
+name: Upstream
+
+# 指南更新了、golangci-lint 出了新版本,就变红(失败的定时任务 GitHub 会发邮件)。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Guide and golangci-lint changes
+        run: bash tests/check-upstream.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

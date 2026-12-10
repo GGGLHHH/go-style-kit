@@ -1,0 +1,159 @@
+# 每条写了守的是什么、为什么。出处:Google Go 风格指南 https://google.github.io/styleguide/go/
+# (guide = 指南正文,decisions = 规范决定,best-practices = 最佳实践;标「另加」的不是指南的)。
+# 先全开,只关和指南冲突的、和项目用途冲突的、已废弃的,关的每一条写了出处。
+# 项目自己的设置只写在「>>> 项目自己的」那几段里,apply.sh 更新时原样保留。
+version: "2"
+
+linters:
+  default: all
+  disable:
+    # —— 和指南冲突 ——
+    - exhaustruct      # 要求字面量写全所有字段;decisions#zero-value-fields:零值字段不写
+    - exhaustruct_v5
+    - nonamedreturns   # decisions#named-result-parameters:命名返回值可以用来说明含义
+    - noinlineerr      # guide#concision:if err := f(); err != nil 正是指南推荐的写法
+    - testpackage      # decisions#tests-in-the-same-package:测试默认和代码同一个包
+    - lll              # guide#line-length:没有固定行宽,长了先重构,别硬折
+    - prealloc         # best-practices#size-hints:大多数代码不需要预分配,没有测量就不加
+    - varnamelen       # decisions#variable-names:作用域小的名字就该短(i、r、w、id)
+    - err113           # best-practices#error-handling:调用方不区分的错误直接 fmt.Errorf,不必都定义成哨兵错误
+    - wrapcheck        # best-practices#adding-information-to-errors:没有新信息就直接 return err,不为包装而包装
+    - wsl              # 空行由 gofmt 和作者决定(guide#formatting);指南的例子都不符合这条
+    - wsl_v5
+    - nlreturn         # 同上
+    - paralleltest     # 指南没要求 t.Parallel();强制并行让共享状态的测试变脆
+    # —— 和这个项目的用途冲突 ——
+    - gosmopolitan     # 报中文字符串;中文界面、中文日志是正常需求
+    - tagliatelle      # JSON 字段名由接口的使用方定,不是代码风格
+    - mnd              # 指南没有「魔数」规定;5 * time.Second 改成常数并不更清楚
+    - godox            # 报 TODO 注释;指南没禁止 TODO
+    # —— 已废弃,换成了新版本 ——
+    - gomodguard       # → gomodguard_v2
+
+  settings:
+    depguard:
+      rules:
+        style:
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: 不用断言库,用 if got != want { t.Errorf(...) } 和 cmp.Diff(decisions#assertion-libraries)
+            - pkg: github.com/onsi/gomega
+              desc: 不用断言库(decisions#assertion-libraries)
+            - pkg: github.com/pkg/errors
+              desc: 用标准库 errors 和 fmt.Errorf 的 %w / %v(另加)
+            - pkg: math/rand$
+              desc: 用 math/rand/v2;密钥、令牌用 crypto/rand(decisions#crypto-rand)
+    # >>> 项目自己的 depguard(规则名别叫 style)
+    # <<< 项目自己的 depguard
+    errcheck:
+      # x := v.(T) 不带 ok,类型不对就 panic。
+      check-type-assertions: true
+      # 只读的 Body、Rows 关闭出错不影响结果(Rows 的错误由 rows.Err() 和 rowserrcheck 守)。写文件的 Close 照查。
+      exclude-functions:
+        - (io.ReadCloser).Close
+        - (*database/sql.Rows).Close
+    errorlint:
+      # 不要求处处 %w:best-practices#adding-information-to-errors,系统边界(存储、RPC)用 %v,别把底层错误露给调用方。
+      # 错误比较、类型断言用 errors.Is / errors.As 照查。
+      errorf: false
+    exhaustive:
+      # switch 一个枚举要列全;default 不算列全:加了新值,lint 就能找到所有该改的地方。(另加)
+      check: [switch, mapliteral]
+    godoclint:
+      default: all
+      disable:
+        - max-len      # decisions#comment-line-length:注释没有固定行宽
+      options:
+        start-with-name:
+          # decisions#doc-comments:未导出的写了文档注释,也以名字开头。
+          include-unexported: true
+    gocritic:
+      enable-all: true
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment   # 为省内存重排字段会打乱阅读顺序;guide#clarity 优先
+    ireturn:
+      # 返回具体类型,不返回接口(decisions#interfaces)。标准库的接口也不例外;error、泛型、any 除外。
+      allow: [error, empty, anon, generic]
+    nolintlint:
+      # 压警告必须写明是哪条、为什么://nolint:errcheck // 理由。用不上的 nolint 也报。
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-all-rules: true
+      rules:
+        - name: line-length-limit     # guide#line-length
+          disabled: true
+        - name: add-constant          # 同 mnd
+          disabled: true
+        - name: cognitive-complexity  # 和 gocognit 重复,阈值又低得多
+          disabled: true
+        - name: cyclomatic            # 和 cyclop、gocyclo 重复
+          disabled: true
+        - name: function-length       # 和 funlen 重复
+          disabled: true
+        - name: enforce-switch-style
+          # 要求 default 放最后;不要求每个 switch 都有 default(指南没这条,枚举的 switch 由 exhaustive 管)。
+          arguments: [allowNoDefault]
+        - name: unhandled-error
+          # 写到终端、strings.Builder、bytes.Buffer 的错误按惯例不查(errcheck 也不查)。
+          arguments:
+            - ^fmt\.(Fp|P)rint(f|ln)?$
+            - ^(strings\.Builder|bytes\.Buffer)\.Write(String|Byte|Rune)?$
+    sloglint:
+      # 有 ctx 就用 InfoContext 等带 ctx 的版本;不用全局 logger;消息是常量;键用 snake_case。(另加)
+      no-global: all
+      context: scope
+      static-msg: true
+      key-naming-case: snake
+    staticcheck:
+      checks: [all]
+    usestdlibvars:
+      time-date-month: true
+      time-weekday: true
+      time-month: true
+      time-layout: true
+      crypto-hash: true
+      default-rpc-path: true
+      sql-isolation-level: true
+      tls-signature-scheme: true
+      constant-kind: true
+    # >>> 项目自己的 settings(别和上面的键重名:YAML 里同一个键只能写一次)
+    # <<< 项目自己的 settings
+
+  exclusions:
+    # >>> 项目自己的 paths(不查的目录:第三方代码等;带 DO NOT EDIT 标记的生成代码已经自动跳过)
+    paths: []
+    # <<< 项目自己的 paths
+    rules:
+      # decisions#flags:flag 就是定义成包级变量的(只该出现在 main 包)。
+      - source: '= flag\.'
+        linters: [gochecknoglobals]
+      # 测试函数的名字就是说明;decisions#doc-comments 只要求导出给人用的名字写文档。
+      - path: _test\.go$
+        text: symbol should have a godoc
+        linters: [godoclint]
+      # >>> 项目自己的 rules(某个目录整体例外;单处例外用 //nolint:名字 // 理由)
+      # <<< 项目自己的 rules
+
+formatters:
+  enable:
+    # gofumpt:gofmt 的严格版,输出仍然是合法的 gofmt 格式(guide#formatting)。
+    - gofumpt
+    # import 分组:标准库 / 其他 / 副作用导入(decisions#import-grouping)。
+    - gci
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+        balance-calls: true
+    gci:
+      sections: [standard, default, blank]
+
+issues:
+  # 全部报出来:同一行的多个问题也都报。
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "go-style-kit",
+  "description": "Go 代码规范",
+  "owner": {
+    "name": "GGGLHHH"
+  },
+  "plugins": [
+    {
+      "name": "go-style-kit",
+      "source": "./",
+      "description": "Go 代码规范:golangci-lint 配置 + 风格和六边形架构的 skill"
+    }
+  ]
+}
