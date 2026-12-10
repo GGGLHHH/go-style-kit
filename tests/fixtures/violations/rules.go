@@ -79,14 +79,11 @@ func Log(ctx context.Context, user string) {
 // Stamp 格式化时间。
 func Stamp(t time.Time) string { return t.Format("2006-01-02T15:04:05Z07:00") } // want: usestdlibvars
 
-// Shadow 变量遮蔽。
-func Shadow() error {
-	err := errors.New("a")
-	if counter > 0 {
-		err := errors.New("b") // want: govet
-		_ = err
-	}
-	return err
+// Unused 写了不读。
+func Unused() error {
+	s := Server{}
+	s.Url = "x" // want: govet
+	return errors.New("a")
 }
 
 // Reader 返回一个读取器。

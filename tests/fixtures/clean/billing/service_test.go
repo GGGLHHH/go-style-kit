@@ -33,6 +33,24 @@ func TestServicePay(t *testing.T) {
 	}
 }
 
+func TestServiceTotal(t *testing.T) {
+	ctx := t.Context()
+	repo := &MemoryRepository{}
+	s := NewService(repo)
+	total, err := s.Total(ctx, nil)
+	if err != nil || total != 0 {
+		t.Fatalf("Total(nil) = %d, %v; want 0, nil", total, err)
+	}
+	// guide#concision 的写法:外面已经有 err,这里仍然就地声明。
+	if err := repo.Save(ctx, &Invoice{ID: "a", Cents: 100}); err != nil {
+		t.Fatalf("Save() = %v", err)
+	}
+	total, err = s.Total(ctx, []string{"a", "a"})
+	if err != nil || total != 200 {
+		t.Errorf("Total(%q) = %d, %v; want 200, nil", []string{"a", "a"}, total, err)
+	}
+}
+
 func TestServicePayMissing(t *testing.T) {
 	s := NewService(&MemoryRepository{})
 	if err := s.Pay(t.Context(), "nope"); !errors.Is(err, ErrNotFound) {

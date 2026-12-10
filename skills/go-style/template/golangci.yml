@@ -73,6 +73,7 @@ linters:
       enable-all: true
       disable:
         - fieldalignment   # 为省内存重排字段会打乱阅读顺序;guide#clarity 优先
+        - shadow           # best-practices#shadowing:有意的遮蔽可以用;它会把 guide#concision 推荐的 if err := f(); err != nil 大面积报出来
     ireturn:
       # 返回具体类型,不返回接口(decisions#interfaces)。标准库的接口也不例外;error、泛型、any 除外。
       allow: [error, empty, anon, generic]
@@ -134,6 +135,9 @@ linters:
       - path: _test\.go$
         text: symbol should have a godoc
         linters: [godoclint]
+      # 测试表里重复的字面量就是数据,改成常量反而难读(decisions#table-driven-tests)。
+      - path: _test\.go$
+        linters: [goconst]
       # >>> 项目自己的 rules(某个目录整体例外;单处例外用 //nolint:名字 // 理由)
       # <<< 项目自己的 rules
 
